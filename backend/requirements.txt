@@ -16,3 +16,4 @@ python-multipart>=0.0.12
 
 
 fastapi[standard]
+snowballstemmer>=2.2.0

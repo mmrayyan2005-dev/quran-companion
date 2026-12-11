@@ -26,6 +26,8 @@
   --parchment-muted: #a9beb9; /* secondary text, muted teal-grey */
   --border-hairline: #2a4a51;
   --error: #d97757;
+  --on-gold: #0e2429;     /* text on top of a gold button */
+  --scheme: dark;         /* tells the browser how to draw selects, scrollbars, etc. */
 
   /* Type */
   --font-arabic: 'Amiri', serif;
@@ -188,7 +190,7 @@ input::placeholder {
   align-items: center;
   justify-content: center;
   background: var(--gold);
-  color: var(--ink);
+  color: var(--on-gold);
   border: none;
   border-radius: var(--radius);
   padding: 0.75em 1.5em;
@@ -264,6 +266,168 @@ input::placeholder {
   line-height: 2.5;
   direction: rtl;
   text-align: right;
+}
+
+/*
+  Colour themes. The reader picks one from the palette button (top right);
+  it is saved in this browser and applied by setting data-theme on <html>.
+  Each theme only overrides the variables above, so every page follows it
+  with no other change. To add a theme: copy a block, change the colours,
+  and add it to THEMES in src/context/ThemeContext.jsx.
+*/
+:root[data-theme='forest'] {
+  --ink: #0f2a1c;
+  --ink-raised: #173f2a;
+  --ink-raised-2: #1f5238;
+  --gold: #d4b25a;
+  --gold-soft: #ecd48e;
+  --parchment: #f1f0dd;
+  --parchment-muted: #a8c6b2;
+  --border-hairline: #2e5b43;
+  --on-gold: #0f2a1c;
+}
+
+:root[data-theme='sage'] {
+  --ink: #e6eee0;
+  --ink-raised: #f6faf1;
+  --ink-raised-2: #dbe7d2;
+  --gold: #2f6b46;
+  --gold-soft: #24563a;
+  --parchment: #1b3024;
+  --parchment-muted: #55705f;
+  --border-hairline: #bdd0b4;
+  --error: #b4432a;
+  --on-gold: #ffffff;
+  --scheme: light;
+}
+
+:root[data-theme='midnight'] {
+  --ink: #0d1626;
+  --ink-raised: #16233a;
+  --ink-raised-2: #1f3253;
+  --gold: #d8b45f;
+  --gold-soft: #ebd194;
+  --parchment: #eef0f6;
+  --parchment-muted: #a3b3cc;
+  --border-hairline: #2b3d5d;
+  --on-gold: #0d1626;
+}
+
+:root[data-theme='plum'] {
+  --ink: #1d1126;
+  --ink-raised: #2c1b3a;
+  --ink-raised-2: #3b264b;
+  --gold: #e0b85c;
+  --gold-soft: #efd391;
+  --parchment: #f4edf7;
+  --parchment-muted: #bda9cd;
+  --border-hairline: #4b3261;
+  --on-gold: #1d1126;
+}
+
+:root[data-theme='charcoal'] {
+  --ink: #131313;
+  --ink-raised: #1e1e1e;
+  --ink-raised-2: #292929;
+  --gold: #c9a24b;
+  --gold-soft: #e3c988;
+  --parchment: #eeeeee;
+  --parchment-muted: #a9a9a9;
+  --border-hairline: #343434;
+  --on-gold: #131313;
+}
+
+:root[data-theme='sand'] {
+  --ink: #f3ebd6;
+  --ink-raised: #fbf6e8;
+  --ink-raised-2: #ebe0c4;
+  --gold: #8c6a1a;
+  --gold-soft: #6f5412;
+  --parchment: #2b2418;
+  --parchment-muted: #6d614a;
+  --border-hairline: #d6c7a0;
+  --error: #b4432a;
+  --on-gold: #ffffff;
+  --scheme: light;
+}
+
+html {
+  color-scheme: var(--scheme);
+}
+
+select {
+  color-scheme: var(--scheme);
+}
+
+/* Theme picker (palette button + panel) */
+.theme-toggle {
+  position: fixed;
+  top: calc(0.6rem + env(safe-area-inset-top, 0px));
+  right: 0.6rem;
+  z-index: 30;
+  width: 2.4rem;
+  height: 2.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  line-height: 1;
+  border-radius: 999px;
+  background: var(--ink-raised);
+  border: 1px solid var(--border-hairline);
+  color: var(--parchment);
+  padding: 0;
+}
+.theme-toggle:hover {
+  border-color: var(--gold);
+}
+
+.theme-panel {
+  position: fixed;
+  top: calc(3.4rem + env(safe-area-inset-top, 0px));
+  right: 0.6rem;
+  z-index: 30;
+  width: min(17rem, calc(100vw - 1.2rem));
+  background: var(--ink-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius);
+  padding: 0.9rem;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--parchment);
+  font-size: 0.85rem;
+  text-align: left;
+}
+.theme-option:hover {
+  border-color: var(--gold);
+}
+.theme-option--active {
+  border-color: var(--gold);
+  background: var(--ink-raised-2);
+}
+
+.theme-swatch {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 2px solid;
 }
 
 @media (prefers-reduced-motion: reduce) {

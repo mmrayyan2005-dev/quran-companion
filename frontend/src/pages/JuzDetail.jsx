@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import TafsirPanel from './TafsirPanel';
@@ -8,9 +8,11 @@ import ReadingModeBar from '../components/ReadingModeBar';
 import VerseText from '../components/VerseText';
 import { UrduAyahButton } from '../components/UrduAudio';
 import ListenBar from '../components/ListenBar';
+import { saveJuzProgress } from '../readingProgress';
 
 export default function JuzDetail() {
   const { juzNumber } = useParams();
+  const [searchParams] = useSearchParams();
   const { isAuthenticated } = useAuth();
   const [verses, setVerses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +28,32 @@ export default function JuzDetail() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [juzNumber]);
+
+  // Jump to the ayah in ?surah=S&ayah=A once verses have loaded (used by "Continue reading").
+  useEffect(() => {
+    const surah = searchParams.get('surah');
+    const ayah = searchParams.get('ayah');
+    if (!surah || !ayah || verses.length === 0) return;
+    const el = document.getElementById(`ayah-${surah}-${ayah}`);
+    if (el) el.scrollIntoView({ block: 'start' });
+  }, [verses, searchParams]);
+
+  // Remember the ayah near the top of the screen as the reader scrolls.
+  useEffect(() => {
+    if (verses.length === 0) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            saveJuzProgress(juzNumber, entry.target.dataset.surah, Number(entry.target.dataset.ayah));
+          }
+        });
+      },
+      { rootMargin: '0px 0px -70% 0px' }
+    );
+    document.querySelectorAll('[data-ayah]').forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [verses, juzNumber]);
 
   async function handleBookmark(verseId) {
     if (!isAuthenticated) return;
@@ -57,7 +85,14 @@ export default function JuzDetail() {
       {error && <p className="error-text">{error}</p>}
 
       {verses.map((item) => (
-        <div key={item.verse.id} className="card" style={{ cursor: 'default' }}>
+        <div
+          key={item.verse.id}
+          id={`ayah-${item.verse.surah_id}-${item.verse.ayah_number}`}
+          data-ayah={item.verse.ayah_number}
+          data-surah={item.verse.surah_id}
+          className="card"
+          style={{ cursor: 'default', scrollMarginTop: '1rem' }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
             <span className="eyebrow">{item.surah_name_transliteration} · Ayah {item.verse.ayah_number}</span>
             <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>

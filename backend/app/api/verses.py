@@ -1,10 +1,12 @@
 ﻿import re
+import threading
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.db.session import get_db
 from app.models.verse import Surah, Verse, Tafsir
+from app.services.verse_search import VerseIndex
 from app.schemas.verse import SurahOut, VerseOut, VerseSearchResult, TafsirOut, JuzVerseOut
 
 router = APIRouter(prefix="/api/v1", tags=["verses"])
@@ -93,62 +95,36 @@ def search_verses(
 
 # ---------------------------------------------------------------------------
 # "Ask" search: type a question or topic, get the most relevant verses.
-# No AI service involved, so nothing can expire. It strips filler words,
-# adds a few related words, and ranks verses by how many topic words they hit.
+# No AI service involved, so nothing can expire or cost money. The ranking
+# lives in app/services/verse_search.py (BM25 + stemming + related-word
+# expansion). The index is built once, from the 6,236 verses already in the
+# database, the first time someone asks, then reused.
 # ---------------------------------------------------------------------------
-_STOPWORDS = {
-    "a", "about", "after", "all", "also", "am", "an", "and", "any", "are", "as", "at", "be", "because",
-    "been", "before", "being", "but", "by", "can", "could", "did", "do", "does", "doing", "for", "from",
-    "had", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "me", "more", "most", "my",
-    "no", "not", "of", "on", "or", "our", "out", "say", "says", "should", "so", "some", "than", "that",
-    "the", "their", "them", "then", "there", "these", "they", "this", "those", "to", "us", "was", "we",
-    "were", "what", "when", "where", "which", "who", "whom", "why", "will", "with", "would", "you",
-    "your", "quran", "allah", "verse", "verses", "ayah", "ayat", "islam", "tell",
-}
-
-_SYNONYMS = {
-    "patience": ["patient", "steadfast", "persevere", "endure"],
-    "patient": ["patience", "steadfast", "persevere", "endure"],
-    "mercy": ["merciful", "compassion"],
-    "forgive": ["forgiveness", "pardon", "forgiving"],
-    "forgiveness": ["forgive", "pardon", "forgiving"],
-    "pray": ["prayer", "worship"],
-    "prayer": ["pray", "worship", "establish"],
-    "hardship": ["difficulty", "trial", "adversity", "distress"],
-    "difficulty": ["hardship", "ease", "trial"],
-    "parents": ["mother", "father", "parent"],
-    "charity": ["spend", "alms", "poor", "zakah"],
-    "fear": ["afraid", "fearful", "dread"],
-    "hope": ["hopeful", "despair"],
-    "death": ["die", "dies"],
-    "heaven": ["paradise", "gardens"],
-    "hell": ["fire", "punishment"],
-    "justice": ["just", "fairness", "equity"],
-    "peace": ["peaceful", "security", "tranquility"],
-    "anger": ["wrath", "angry", "restrain"],
-    "marriage": ["spouse", "wives", "husband", "wife"],
-    "knowledge": ["learn", "wisdom", "understand"],
-}
+_index_lock = threading.Lock()
+_index: VerseIndex | None = None
 
 
-def _stem(word: str) -> str:
-    # Cut long words short so "patience" also finds "patient" and "patiently".
-    if len(word) <= 5:
-        return word
-    return word[: max(5, len(word) - 3)]
+def _get_index(db: Session) -> VerseIndex:
+    global _index
+    if _index is None:
+        with _index_lock:
+            if _index is None:
+                rows = db.query(Verse.id, Verse.text_translation_en).all()
+                _index = VerseIndex([(r.id, r.text_translation_en) for r in rows])
+    return _index
 
 
-def _extract_keywords(question: str) -> list[tuple[str, int]]:
-    """Returns [(stem, weight)]: words the user typed weigh 3, related words weigh 1."""
-    words = re.findall(r"[a-z]+", question.lower())
-    base = [w for w in words if w not in _STOPWORDS and len(w) >= 3]
-    weights: dict[str, int] = {}
-    for w in base:
-        weights[_stem(w)] = 3
-    for w in base:
-        for related in _SYNONYMS.get(w, []):
-            weights.setdefault(_stem(related), 1)
-    return list(weights.items())
+def warm_up_search_index() -> None:
+    from app.db.session import SessionLocal
+
+    try:
+        db = SessionLocal()
+        try:
+            _get_index(db)
+        finally:
+            db.close()
+    except Exception as exc:  # never block startup because of this
+        print(f"[search] warm-up skipped: {exc}")
 
 
 @router.get("/verses/ask", response_model=list[VerseSearchResult])
@@ -157,45 +133,23 @@ def ask_verses(
     limit: int = Query(15, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
-    keywords = _extract_keywords(q)
-    if not keywords:
+    hits = _get_index(db).search(q, limit=limit)
+    if not hits:
         return []
 
-    alternation = "|".join(re.escape(stem) for stem, _ in keywords)
-    candidates = (
+    verses = (
         db.query(Verse)
-        .filter(Verse.text_translation_en.op("~*")(rf"\m({alternation})"))
-        .order_by(Verse.surah_id, Verse.ayah_number)
-        .limit(3000)
+        .options(joinedload(Verse.surah))
+        .filter(Verse.id.in_([h.verse_id for h in hits]))
         .all()
     )
-
-    scored = []
-    for v in candidates:
-        text = v.text_translation_en
-        score = 0
-        best = None  # (position, length) of the earliest matching word
-        for stem, weight in keywords:
-            m = re.search(rf"\b{re.escape(stem)}\w*", text, re.IGNORECASE)
-            if m:
-                score += weight
-                if best is None or m.start() < best[0]:
-                    best = (m.start(), len(m.group()))
-        if score:
-            scored.append((score, v, best))
-
-    scored.sort(key=lambda item: (-item[0], item[1].surah_id, item[1].ayah_number))
-
-    results = []
-    for score, v, best in scored[:limit]:
-        idx, length = best
-        start = max(0, idx - 40)
-        snippet = v.text_translation_en[start: idx + length + 40]
-        results.append(
-            VerseSearchResult(
-                verse=VerseOut.model_validate(v),
-                surah_name_english=v.surah.name_english,
-                match_snippet=snippet,
-            )
+    by_id = {v.id: v for v in verses}
+    return [
+        VerseSearchResult(
+            verse=VerseOut.model_validate(by_id[h.verse_id]),
+            surah_name_english=by_id[h.verse_id].surah.name_english,
+            match_snippet=h.snippet,
         )
-    return results
+        for h in hits
+        if h.verse_id in by_id
+    ]

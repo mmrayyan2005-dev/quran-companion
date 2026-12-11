@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ReadingProvider } from './context/ReadingContext';
+import { ThemeProvider } from './context/ThemeContext';
+import ThemePicker from './components/ThemePicker';
 import BottomNav from './components/BottomNav';
 import Home from './pages/Home';
 import SurahDetail from './pages/SurahDetail';
@@ -14,9 +16,11 @@ import HadithBookDetail from './pages/HadithBookDetail';
 import HadithAll from './pages/HadithAll';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import VerifyEmail from './pages/VerifyEmail';
 
 export default function App() {
   return (
+    <ThemeProvider>
     <AuthProvider>
       <ReadingProvider>
       <BrowserRouter>
@@ -33,10 +37,13 @@ export default function App() {
           <Route path="/hadith/:collectionKey/book/:bookNumber" element={<HadithBookDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/verify" element={<VerifyEmail />} />
         </Routes>
+        <ThemePicker />
         <BottomNav />
       </BrowserRouter>
       </ReadingProvider>
     </AuthProvider>
+    </ThemeProvider>
   );
 }

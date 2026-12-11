@@ -1,18 +1,22 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { getProgress } from '../readingProgress';
+import { getProgress, getJuzProgress } from '../readingProgress';
 import DailyAyah from '../components/DailyAyah';
 
 
 const JUZ_NUMBERS = Array.from({ length: 30 }, (_, i) => i + 1);
 
 export default function Home() {
-  const [view, setView] = useState('surah');
+  const surahProgress = getProgress();
+  const juzProgress = getJuzProgress();
+  // Open on whichever way of reading was used most recently.
+  const [view, setView] = useState(() =>
+    juzProgress && (!surahProgress || juzProgress.at > surahProgress.at) ? 'juz' : 'surah'
+  );
   const [surahs, setSurahs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const progress = getProgress();
 
   useEffect(() => {
     api
@@ -22,7 +26,8 @@ export default function Home() {
       .finally(() => setLoading(false));
   }, []);
 
-  const lastSurah = progress ? surahs.find((s) => s.id === progress.surahId) : null;
+  const lastSurah = surahProgress ? surahs.find((s) => s.id === surahProgress.surahId) : null;
+  const lastJuzSurah = juzProgress ? surahs.find((s) => s.id === juzProgress.surahId) : null;
 
   return (
     <div className="page">
@@ -31,18 +36,34 @@ export default function Home() {
       <p className="muted">Browse by Surah (chapter) or by Juz (Para) — whichever fits how you're reading.</p>
       <DailyAyah /> 
 
-      {progress && (
+      {view === 'surah' && surahProgress && (
         <Link
-          to={`/surah/${progress.surahId}?ayah=${progress.ayahNumber}`}
+          to={`/surah/${surahProgress.surahId}?ayah=${surahProgress.ayahNumber}`}
           className="card"
           style={{ display: 'block', margin: '1rem 0' }}
         >
           <span className="eyebrow">Continue reading</span>
           <div style={{ marginTop: '0.3rem' }}>
             <strong style={{ fontFamily: 'var(--font-display)' }}>
-              {lastSurah ? lastSurah.name_transliteration : `Surah ${progress.surahId}`}
+              {lastSurah ? lastSurah.name_transliteration : `Surah ${surahProgress.surahId}`}
             </strong>
-            <span className="muted"> · Ayah {progress.ayahNumber}</span>
+            <span className="muted"> · Ayah {surahProgress.ayahNumber}</span>
+          </div>
+        </Link>
+      )}
+
+      {view === 'juz' && juzProgress && (
+        <Link
+          to={`/juz/${juzProgress.juzNumber}?surah=${juzProgress.surahId}&ayah=${juzProgress.ayahNumber}`}
+          className="card"
+          style={{ display: 'block', margin: '1rem 0' }}
+        >
+          <span className="eyebrow">Continue reading</span>
+          <div style={{ marginTop: '0.3rem' }}>
+            <strong style={{ fontFamily: 'var(--font-display)' }}>Juz {juzProgress.juzNumber}</strong>
+            <span className="muted">
+              {' '}· {lastJuzSurah ? lastJuzSurah.name_transliteration : `Surah ${juzProgress.surahId}`} · Ayah {juzProgress.ayahNumber}
+            </span>
           </div>
         </Link>
       )}

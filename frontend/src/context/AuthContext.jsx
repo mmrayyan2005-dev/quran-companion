@@ -12,17 +12,26 @@ export function AuthProvider({ children }) {
     setToken(data.access_token);
   }, []);
 
+  // Signing up no longer logs you in: the account only works after you click the
+  // link in the confirmation email. Resolves to the server's "check your inbox" message.
   const signup = useCallback(async (email, password) => {
-    await api.signup(email, password);
-    await login(email, password); // sign up, then log straight in
-  }, [login]);
+    const data = await api.signup(email, password);
+    return data.message;
+  }, []);
+
+  // Called by the confirmation page: the email link proves the address, so it logs you in.
+  const confirmEmail = useCallback(async (emailToken) => {
+    const data = await api.verifyEmail(emailToken);
+    localStorage.setItem('access_token', data.access_token);
+    setToken(data.access_token);
+  }, []);
 
   const logout = useCallback(() => {
     localStorage.removeItem('access_token');
     setToken(null);
   }, []);
 
-  const value = { token, isAuthenticated: Boolean(token), login, signup, logout };
+  const value = { token, isAuthenticated: Boolean(token), login, signup, confirmEmail, logout };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

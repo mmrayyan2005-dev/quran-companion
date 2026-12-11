@@ -37,9 +37,35 @@ def create_access_token(subject: str, expires_delta: timedelta | None = None) ->
 
 
 def decode_access_token(token: str) -> str | None:
-    """Returns the subject (user id) if the token is valid, else None."""
+    """Returns the subject (user id) if the token is a valid LOGIN token, else None."""
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
-        return payload.get("sub")
     except jwt.PyJWTError:
         return None
+    if "purpose" in payload:
+        # e.g. an email-confirmation token: never valid as a login token
+        return None
+    return payload.get("sub")
+
+
+EMAIL_VERIFY_PURPOSE = "verify_email"
+
+
+def create_email_token(user_id: str, purpose: str = EMAIL_VERIFY_PURPOSE, expires_delta: timedelta | None = None) -> str:
+    """Single-purpose, short-lived token put in the confirmation link."""
+    expire = datetime.now(timezone.utc) + (
+        expires_delta or timedelta(hours=settings.verification_token_hours)
+    )
+    payload = {"sub": user_id, "purpose": purpose, "exp": expire}
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+
+
+def decode_email_token(token: str, purpose: str = EMAIL_VERIFY_PURPOSE) -> str | None:
+    """Returns the user id if the token is valid, unexpired and made for this purpose."""
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("purpose") != purpose:
+        return None
+    return payload.get("sub")

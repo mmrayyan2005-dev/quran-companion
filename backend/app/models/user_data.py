@@ -6,7 +6,7 @@ during normal app use.
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Enum, Float
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Enum, Float, Boolean, false
 from sqlalchemy.orm import relationship
 
 from app.db.session import Base
@@ -20,6 +20,12 @@ class User(Base):
     email = Column(String, unique=True, nullable=False, index=True)
     hashed_password = Column(String, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    # Email confirmation: an account can only log in after clicking the link
+    # that was emailed to it.
+    is_verified = Column(Boolean, nullable=False, default=False, server_default=false())
+    verified_at = Column(DateTime(timezone=True), nullable=True)
+    verification_sent_at = Column(DateTime(timezone=True), nullable=True)
 
     bookmarks = relationship("Bookmark", back_populates="user")
     memorization_progress = relationship("MemorizationProgress", back_populates="user")

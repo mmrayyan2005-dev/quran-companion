@@ -18,7 +18,6 @@ const selectStyle = {
   flex: '1 1 10rem',
   padding: '0.5em 0.8em',
   fontSize: '0.9rem',
-  colorScheme: 'dark',
   cursor: 'pointer',
 };
 

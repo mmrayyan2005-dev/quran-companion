@@ -15,6 +15,18 @@ class UserSignup(BaseModel):
         return v
 
 
+class MessageOut(BaseModel):
+    message: str
+
+
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class VerifyRequest(BaseModel):
+    token: str
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

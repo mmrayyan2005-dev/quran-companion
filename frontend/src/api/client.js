@@ -35,7 +35,9 @@ async function request(path, { method = 'GET', body, auth = false, form = false 
     } catch {
       // response wasn't JSON — keep the generic message
     }
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = res.status; // lets pages react to e.g. 403 = email not confirmed yet
+    throw error;
   }
 
   if (res.status === 204) return null;
@@ -46,6 +48,12 @@ export const api = {
   // Auth
   signup: (email, password) =>
     request('/api/v1/auth/signup', { method: 'POST', body: { email, password } }),
+
+  verifyEmail: (token) =>
+    request('/api/v1/auth/verify', { method: 'POST', body: { token } }),
+
+  resendVerification: (email) =>
+    request('/api/v1/auth/resend-verification', { method: 'POST', body: { email } }),
 
   login: (email, password) => {
     const form = new URLSearchParams();

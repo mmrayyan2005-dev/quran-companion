@@ -26,6 +26,27 @@ class Settings(BaseSettings):
     # frontend moved off localhost.
     cors_allowed_origins: str = "http://localhost:5173"
 
+    # --- Email confirmation -------------------------------------------------
+    # Where the confirmation link in the email points (your Vercel URL in production).
+    frontend_url: str = "http://localhost:5173"
+    verification_token_hours: int = 24
+    resend_cooldown_seconds: int = 60
+    # Reject addresses whose domain cannot receive mail (DNS/MX check).
+    check_email_dns: bool = True
+
+    # Sender shown on the email. For Brevo this must be a sender you verified there.
+    email_from: str = ""
+    email_from_name: str = "Quran Study Companion"
+
+    # Option 1 (recommended, free, works over HTTPS): Brevo API key.
+    brevo_api_key: str = ""
+
+    # Option 2: any SMTP server (e.g. Gmail with an app password).
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
