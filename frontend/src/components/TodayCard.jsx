@@ -65,7 +65,8 @@ function tabStyle(active) {
     letterSpacing: '0.08em',
     textTransform: 'uppercase',
     padding: '0.2rem 0 0.35rem',
-    marginRight: '1.1rem',
+    width: 'auto',
+    whiteSpace: 'nowrap',
     cursor: 'pointer',
   };
 }
@@ -169,7 +170,10 @@ export default function TodayCard() {
 
   return (
     <div className="card" style={{ cursor: 'default', margin: '0.8rem 0', padding: '0.9rem 1rem 1rem' }}>
-      <div role="tablist" style={{ marginBottom: '0.6rem' }}>
+      <div
+        role="tablist"
+        style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '1.1rem', marginBottom: '0.6rem' }}
+      >
         <button type="button" role="tab" aria-selected={tab === 'ayah'} style={tabStyle(tab === 'ayah')} onClick={() => setTab('ayah')}>
           Ayah of the day
         </button>
