@@ -105,6 +105,7 @@ export const api = {
     request(`/api/v1/hadith/${collectionKey}/books/${bookNumber}?page=${page}&page_size=20`),
   browseHadithCollection: (collectionKey, page = 1) =>
     request(`/api/v1/hadith/${collectionKey}?page=${page}&page_size=20`),
+  getHadith: (collectionKey, number) => request(`/api/v1/hadith/${collectionKey}/${number}`),
   searchHadiths: (q) => request(`/api/v1/hadith/search/all?q=${encodeURIComponent(q)}`),
 
   // Bookmarks

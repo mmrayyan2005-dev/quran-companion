@@ -246,6 +246,21 @@ PHRASES: list[tuple[list[str], list[tuple[str, float]]]] = [
      [("best of providers", 6), ("will make for him a way out", 6)]),
 ]
 
+# --- inheritance topic (added) ---
+# The verses that actually explain how inheritance is divided (4:11, 4:12, 4:176)
+# are long, and plain keyword ranking prefers short verses that merely contain
+# the word "inherit". These exact wordings pull the real rulings to the top.
+PHRASES.append((
+    ["inheritance", "inheritances", "inherit", "inheriting", "heir", "heirs", "bequest",
+     "bequeath", "distribute", "distribution", "estate"],
+    [("instructs you concerning your children", 9),
+     ("share of two females", 9),
+     ("what your wives leave", 9),
+     ("after any bequest", 8),
+     ("neither ascendants nor descendants", 7),
+     ("neither descendants nor ascendants", 8)],
+))
+
 BM25_K1 = 1.2
 BM25_B = 0.75
 CONCEPT_WEIGHT = 0.45
