@@ -7,7 +7,7 @@ import { api } from '../api/client';
 const COLLECTION = 'nawawi';
 const COLLECTION_NAME = "Nawawi's 40 Hadith";
 const TOTAL = 42;
-const MAX_CHARS = 320;
+const PREVIEW_CHARS = 320;
 
 function todaysNumber() {
   const d = new Date();
@@ -15,16 +15,38 @@ function todaysNumber() {
   return (day % TOTAL) + 1;
 }
 
-// Keep the card short: cut long hadiths at a word boundary.
-function shorten(text) {
-  const clean = (text || '').replace(/\s+/g, ' ').trim();
-  if (clean.length <= MAX_CHARS) return { text: clean, cut: false };
-  const slice = clean.slice(0, MAX_CHARS);
-  return { text: slice.slice(0, slice.lastIndexOf(' ')) + '…', cut: true };
+// Long hadiths show a short preview first; "Read full hadith" opens the rest in place.
+function preview(text) {
+  if (text.length <= PREVIEW_CHARS) return null;
+  const slice = text.slice(0, PREVIEW_CHARS);
+  return slice.slice(0, slice.lastIndexOf(' ')) + '…';
+}
+
+// Small colored tag for the authenticity grade. Weak grades are checked first so
+// "da'if" is never shown in green.
+function gradeStyle(grade) {
+  const g = grade.toLowerCase();
+  let color = '#9a9a9a';
+  if (/mawdu|fabricat|forged/.test(g)) color = '#e05252';
+  else if (/da.?if|weak/.test(g)) color = '#e0903a';
+  else if (/sahih|authentic/.test(g)) color = '#4caf7a';
+  else if (/hasan|good/.test(g)) color = '#d4b24a';
+  return {
+    display: 'inline-block',
+    fontSize: '0.72rem',
+    padding: '0.1em 0.6em',
+    borderRadius: '999px',
+    border: `1px solid ${color}`,
+    color,
+    marginLeft: '0.5rem',
+    textTransform: 'capitalize',
+    verticalAlign: 'middle',
+  };
 }
 
 export default function HadithOfTheDay() {
   const [hadith, setHadith] = useState(null);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,17 +65,39 @@ export default function HadithOfTheDay() {
 
   if (!hadith) return null;
 
-  const { text, cut } = shorten(hadith.text_english);
+  const full = hadith.text_english.replace(/\s+/g, ' ').trim();
+  const short = preview(full);
+  const shown = short && !open ? short : full;
+  const grade = (hadith.grade || '').trim();
 
   return (
     <div className="card" style={{ cursor: 'default', margin: '1rem 0' }}>
       <span className="eyebrow">Hadith of the day</span>
-      <p style={{ margin: '0.7rem 0', lineHeight: 1.6 }}>{text}</p>
-      <Link to={`/hadith/${COLLECTION}`} className="muted" style={{ fontSize: '0.85rem' }}>
-        {COLLECTION_NAME} · No. {hadith.hadith_number}
-        {hadith.grade ? ` · ${hadith.grade}` : ''}
-        {cut ? ' — read more' : ''} &rarr;
-      </Link>
+      <p style={{ margin: '0.7rem 0', lineHeight: 1.6 }}>{shown}</p>
+      {short && (
+        <button
+          type="button"
+          className="muted"
+          onClick={() => setOpen((o) => !o)}
+          style={{
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            marginBottom: '0.6rem',
+            fontSize: '0.85rem',
+            cursor: 'pointer',
+            textDecoration: 'underline',
+          }}
+        >
+          {open ? 'Show less' : 'Read full hadith'}
+        </button>
+      )}
+      <div>
+        <Link to={`/hadith/${COLLECTION}`} className="muted" style={{ fontSize: '0.85rem' }}>
+          {COLLECTION_NAME} · No. {hadith.hadith_number} &rarr;
+        </Link>
+        {grade && <span style={gradeStyle(grade)}>{grade}</span>}
+      </div>
     </div>
   );
 }
