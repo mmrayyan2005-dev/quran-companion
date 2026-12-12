@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { getProgress, getJuzProgress } from '../readingProgress';
-import DailyAyah from '../components/DailyAyah';
-import HadithOfTheDay from '../components/HadithOfTheDay';
+import TodayCard from '../components/TodayCard';
 
 
 const JUZ_NUMBERS = Array.from({ length: 30 }, (_, i) => i + 1);
@@ -35,14 +34,13 @@ export default function Home() {
       <p className="eyebrow">Quran Study Companion</p>
       <h1>Read</h1>
       <p className="muted">Browse by Surah (chapter) or by Juz (Para) — whichever fits how you're reading.</p>
-      <DailyAyah />
-      <HadithOfTheDay /> 
+      <TodayCard /> 
 
       {view === 'surah' && surahProgress && (
         <Link
           to={`/surah/${surahProgress.surahId}?ayah=${surahProgress.ayahNumber}`}
           className="card"
-          style={{ display: 'block', margin: '1rem 0' }}
+          style={{ display: 'block', margin: '0.6rem 0', padding: '0.8rem 1rem' }}
         >
           <span className="eyebrow">Continue reading</span>
           <div style={{ marginTop: '0.3rem' }}>
@@ -58,7 +56,7 @@ export default function Home() {
         <Link
           to={`/juz/${juzProgress.juzNumber}?surah=${juzProgress.surahId}&ayah=${juzProgress.ayahNumber}`}
           className="card"
-          style={{ display: 'block', margin: '1rem 0' }}
+          style={{ display: 'block', margin: '0.6rem 0', padding: '0.8rem 1rem' }}
         >
           <span className="eyebrow">Continue reading</span>
           <div style={{ marginTop: '0.3rem' }}>
@@ -70,7 +68,7 @@ export default function Home() {
         </Link>
       )}
 
-      <div style={{ display: 'flex', gap: '0.5rem', margin: '1rem 0' }}>
+      <div style={{ display: 'flex', gap: '0.5rem', margin: '0.8rem 0' }}>
         <button
           className={view === 'surah' ? 'btn' : 'btn-secondary'}
           style={{ width: 'auto', padding: '0.5em 1.2em' }}
