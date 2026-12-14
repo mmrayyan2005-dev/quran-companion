@@ -11,6 +11,8 @@ Behaviour that keeps the feature from breaking:
   * retries once when Google answers 'high demand' (503);
   * a model that says "quota used up" (429) is skipped for a while instead of
     being hammered;
+  * the whole thing has a time budget (TOTAL_BUDGET_SECONDS), so a slow Google can
+    never leave the page waiting for minutes;
   * any failure raises LLMUnavailable, and the caller falls back to showing
     just the sources.
 """
@@ -31,6 +33,8 @@ KEY_PROBLEM_COOLDOWN_SECONDS = 300
 RETRY_STATUSES = {500, 502, 503, 504}  # Google-side hiccups: worth one more try
 RETRY_WAIT_SECONDS = 3
 ATTEMPTS_PER_MODEL = 2
+TOTAL_BUDGET_SECONDS = 40  # the whole answer, all models and retries together
+ATTEMPT_CAP_SECONDS = 25  # one single request to Google
 
 _skip_until: dict[str, float] = {}
 
@@ -70,16 +74,19 @@ class _KeyProblem(Exception):
     """The API key was refused: no model will work."""
 
 
-def _try_model(model: str, headers: dict, body: dict) -> str | None:
+def _try_model(model: str, headers: dict, body: dict, deadline: float) -> str | None:
     """One model, with a short retry when Google says 'high demand' (503)."""
     for attempt in range(ATTEMPTS_PER_MODEL):
+        remaining = deadline - time.monotonic()
+        if remaining < 3:
+            return None  # out of time: stop trying
         last = attempt == ATTEMPTS_PER_MODEL - 1
         try:
             response = httpx.post(
                 API_URL.format(model=model),
                 headers=headers,
                 json=body,
-                timeout=settings.llm_timeout_seconds,
+                timeout=min(settings.llm_timeout_seconds, ATTEMPT_CAP_SECONDS, remaining),
             )
         except httpx.HTTPError as exc:
             log.warning("Gemini %s: network problem (%s)", model, type(exc).__name__)
@@ -123,13 +130,14 @@ def generate(system: str, user: str) -> tuple[str, str]:
     }
     headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
 
+    deadline = time.monotonic() + TOTAL_BUDGET_SECONDS
     tried_any = False
     for model in _models():
         if _skip_until.get(model, 0) > time.monotonic():
             continue
         tried_any = True
         try:
-            text = _try_model(model, headers, body)
+            text = _try_model(model, headers, body, deadline)
         except _KeyProblem:
             for m in _models():
                 _skip_until[m] = time.monotonic() + KEY_PROBLEM_COOLDOWN_SECONDS

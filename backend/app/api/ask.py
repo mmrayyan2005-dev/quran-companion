@@ -114,24 +114,28 @@ def ask(payload: AskIn, user: User = Depends(current_user), db: Session = Depend
     saved = db.query(AskAnswer).filter(AskAnswer.question_key == key).first()
     if saved is not None:
         data = json.loads(saved.sources_json)
+        flagged = ask_service.check_figures(saved.answer, data["sources"])
         return AskOut(
             question=question,
             answer=saved.answer,
             sources=_sources_out(data["sources"], data["cited"]),
             from_cache=True,
             ai_used=True,
+            notice=ask_service.FIGURES_NOTICE if flagged else None,
             remaining_today=_remaining(usage),
         )
 
     # 2) find the sources
     sources = ask_service.gather_sources(db, question)
+    if sources and not ask_service.enough_coverage(question, sources):
+        sources = []  # almost certainly a typo: do not answer from unrelated texts
     as_dicts = [s.as_dict() for s in sources]
     if not sources:
         return AskOut(
             question=question,
             answer=None,
             sources=[],
-            notice="I couldn't find verses or hadith about that. Try different or simpler words.",
+            notice="I couldn't find good matches for that. Please check the spelling or try simpler words.",
             remaining_today=_remaining(usage),
         )
 
@@ -188,10 +192,12 @@ def ask(payload: AskIn, user: User = Depends(current_user), db: Session = Depend
     except IntegrityError:
         db.rollback()
 
+    flagged = ask_service.check_figures(clean, as_dicts)
     return AskOut(
         question=question,
         answer=clean,
         sources=_sources_out(as_dicts, cited),
         ai_used=True,
+        notice=ask_service.FIGURES_NOTICE if flagged else None,
         remaining_today=_remaining(usage),
     )

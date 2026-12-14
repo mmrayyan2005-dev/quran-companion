@@ -9,7 +9,7 @@ function getToken() {
   return localStorage.getItem('access_token');
 }
 
-async function request(path, { method = 'GET', body, auth = false, form = false } = {}) {
+async function request(path, { method = 'GET', body, auth = false, form = false, timeoutMs = 0 } = {}) {
   const headers = {};
   if (!form) headers['Content-Type'] = 'application/json';
   if (auth) {
@@ -17,11 +17,25 @@ async function request(path, { method = 'GET', body, auth = false, form = false 
     if (token) headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    body: form ? body : body ? JSON.stringify(body) : undefined,
-  });
+  // optional time limit: give up with a clear message instead of waiting forever
+  const controller = timeoutMs ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: form ? body : body ? JSON.stringify(body) : undefined,
+      signal: controller ? controller.signal : undefined,
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error('That took too long. Please try again in a minute.');
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
@@ -96,7 +110,7 @@ export const api = {
 
   searchVerses: (q) => request(`/api/v1/verses/search?q=${encodeURIComponent(q)}`),
   askWritten: (question) =>
-    request('/api/v1/ask', { method: 'POST', body: { question }, auth: true }),
+    request('/api/v1/ask', { method: 'POST', body: { question }, auth: true, timeoutMs: 55000 }),
   askVerses: (q) => request(`/api/v1/verses/ask?q=${encodeURIComponent(q)}`),
   getVerseTafsir: (verseId) => request(`/api/v1/verses/${verseId}/tafsir`),
 

@@ -73,6 +73,21 @@ def test_rerank_drops_weak_and_prefers_matching_text():
     assert [h.hadith_number for h in best] == [1]
 
 
+def test_generic_words_are_dropped_from_the_hadith_search_when_others_exist():
+    typed, _ = ask_service.query_words("rulings of inheritance in islam")
+    assert typed == ["inheritance"]
+    only_generic, _ = ask_service.query_words("laws")
+    assert only_generic == ["laws"]  # kept: it is all the person typed
+
+
+def test_misspelled_questions_are_caught_before_the_ai_is_called():
+    sources = [Source("H1", "hadith", "Tirmidhi #2565", "Al-Hur Al-'Ein raise their voices")]
+    assert not ask_service.enough_coverage("rukings of inheritenc ein islam", sources)
+    good = [Source("V1", "verse", "An-Nisa (4:11)", "shares of inheritance for the rulings of heirs")]
+    assert ask_service.enough_coverage("rulings of inheritance", good)
+    assert ask_service.enough_coverage("patience", sources)  # short questions are never blocked
+
+
 def test_prompt_contains_every_source_id_and_the_rules():
     sources = [
         Source("V1", "verse", "An-Nisa (4:11)", "Allah instructs you concerning your children"),
@@ -81,6 +96,57 @@ def test_prompt_contains_every_source_id_and_the_rules():
     system, user = ask_service.build_prompt("inheritance?", sources)
     assert "[V1]" in user and "[H1]" in user and "grade: Sahih" in user
     assert "ONLY" in system
+
+
+def test_long_verses_reach_the_model_whole():
+    long_text = "word " * 300 + "the mother's third condition is here."  # ~1,500 characters
+    system, user = ask_service.build_prompt("q", [Source("V1", "verse", "An-Nisa (4:11)", long_text)])
+    assert "condition is here" in user
+
+
+def test_prompt_demands_conditions_and_a_not_covered_line():
+    assert "condition" in ask_service.SYSTEM_PROMPT
+    assert "Not covered in these sources" in ask_service.SYSTEM_PROMPT
+
+
+def test_hadith_must_contain_a_typed_word_not_just_related_ones():
+    typed, related = ask_service.query_words("how to be patient in hardship")
+    rows = [
+        _hadith("Wonderful is the affair of the believer, in hardship he is patient.", number=1),
+        _hadith("There is relief after trial and distress.", number=2),  # only related words
+    ]
+    best = ask_service.rerank_hadith(rows, typed, related)
+    assert [h.hadith_number for h in best] == [1]
+
+
+def test_weakly_matching_hadith_below_the_floor_are_dropped():
+    typed, related = ask_service.query_words("inheritance shares of children")
+    rows = [
+        _hadith("Give the shares of the inheritance to the children entitled to them.", number=1),
+        _hadith("A long hadith about travel. " + "filler " * 150 + "someone mentions inheritance once.", number=2),
+    ]
+    best = ask_service.rerank_hadith(rows, typed, related)
+    assert [h.hadith_number for h in best] == [1]
+
+
+SRC = [
+    {"id": "V1", "text_english": "for his mother is one third. For one's parents, each is a sixth. Two thirds for daughters; half for one."},
+    {"id": "V2", "text_english": "for you is one fourth of what they leave"},
+]
+
+
+def test_figures_that_match_the_cited_source_are_not_flagged():
+    answer = "The mother gets one-third [V1]. Daughters share two-thirds, or half if one [V1]. Husbands get a quarter [V2]."
+    assert ask_service.check_figures(answer, SRC) == []
+
+
+def test_an_invented_or_misattributed_figure_is_flagged():
+    answer = "Wives receive one-eighth [V2]. Parents get a sixth [V1]."
+    assert ask_service.check_figures(answer, SRC) == ["1/8"]
+
+
+def test_sentences_without_citations_are_ignored():
+    assert ask_service.check_figures("Some say a half is typical.", SRC) == []
 
 
 def test_extract_text_skips_thought_parts():
@@ -203,3 +269,21 @@ def test_no_sources_means_no_ai_call(client, monkeypatch):
     monkeypatch.setattr(ask_service, "gather_sources", lambda db, q: [])
     r = client.post("/api/v1/ask", json={"question": "something unrelated"})
     assert r.json()["answer"] is None and client.calls["n"] == 0
+
+
+def test_unmatched_fraction_adds_a_gentle_notice_but_keeps_the_answer(client, monkeypatch):
+    monkeypatch.setattr(llm, "generate", lambda s, u: ("Wives get one-eighth [V1].", "fake-model"))
+    body = client.post("/api/v1/ask", json={"question": "rules of inheritance in islam"}).json()
+    assert body["answer"] and "fractions" in body["notice"]
+    # the saved copy shows the same notice
+    again = client.post("/api/v1/ask", json={"question": "rules of inheritance in islam"}).json()
+    assert again["from_cache"] and "fractions" in again["notice"]
+
+
+def test_a_misspelled_question_gets_a_spelling_hint_and_costs_nothing(client, monkeypatch):
+    r = client.post("/api/v1/ask", json={"question": "rukings of inheritenc ein islam"})
+    body = r.json()
+    assert body["answer"] is None and body["sources"] == []
+    assert "spelling" in body["notice"]
+    assert client.calls["n"] == 0
+    assert body["remaining_today"] == 2

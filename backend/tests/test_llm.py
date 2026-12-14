@@ -94,3 +94,19 @@ def test_missing_key_means_unavailable(monkeypatch):
     monkeypatch.setattr(settings, "gemini_api_key", "")
     with pytest.raises(llm.LLMUnavailable, match="not set"):
         llm.generate("s", "u")
+
+
+def test_a_slow_google_can_never_hold_the_page_longer_than_the_budget(monkeypatch):
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(llm.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(llm.time, "sleep", lambda s: clock.__setitem__("now", clock["now"] + s))
+
+    def hanging_post(url, headers=None, json=None, timeout=None):
+        clock["now"] += timeout  # the request used up its whole timeout
+        raise llm.httpx.ReadTimeout("slow")
+
+    monkeypatch.setattr(llm.httpx, "post", hanging_post)
+    start = clock["now"]
+    with pytest.raises(llm.LLMUnavailable):
+        llm.generate("s", "u")
+    assert clock["now"] - start <= llm.TOTAL_BUDGET_SECONDS + 1
