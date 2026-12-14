@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import verses, memorization, auth, bookmarks, hadith
+from app.api import verses, memorization, auth, bookmarks, hadith, ask
 from app.db.config import settings
 
 @asynccontextmanager
@@ -34,6 +34,7 @@ app.include_router(verses.router)
 app.include_router(bookmarks.router)
 app.include_router(memorization.router)
 app.include_router(hadith.router)
+app.include_router(ask.router)
 
 
 @app.get("/health")

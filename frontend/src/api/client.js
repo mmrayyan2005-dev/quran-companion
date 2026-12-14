@@ -95,6 +95,8 @@ export const api = {
   })(),
 
   searchVerses: (q) => request(`/api/v1/verses/search?q=${encodeURIComponent(q)}`),
+  askWritten: (question) =>
+    request('/api/v1/ask', { method: 'POST', body: { question }, auth: true }),
   askVerses: (q) => request(`/api/v1/verses/ask?q=${encodeURIComponent(q)}`),
   getVerseTafsir: (verseId) => request(`/api/v1/verses/${verseId}/tafsir`),
 
