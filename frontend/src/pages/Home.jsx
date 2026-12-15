@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { getProgress, getJuzProgress } from '../readingProgress';
 import TodayCard from '../components/TodayCard';
+import { filterSurahs } from '../surahSearch';
 
 
 const JUZ_NUMBERS = Array.from({ length: 30 }, (_, i) => i + 1);
@@ -17,6 +18,8 @@ export default function Home() {
   const [surahs, setSurahs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [query, setQuery] = useState('');
+  const navigate = useNavigate();
 
   useEffect(() => {
     api
@@ -25,6 +28,8 @@ export default function Home() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  const matches = filterSurahs(surahs, query);
 
   const lastSurah = surahProgress ? surahs.find((s) => s.id === surahProgress.surahId) : null;
   const lastJuzSurah = juzProgress ? surahs.find((s) => s.id === juzProgress.surahId) : null;
@@ -89,10 +94,50 @@ export default function Home() {
 
       {view === 'surah' && (
         <>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (matches.length > 0) navigate(`/surah/${matches[0].id}`);
+            }}
+            style={{ position: 'relative', margin: '0 0 0.8rem' }}
+          >
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Find a surah: name, number or meaning"
+              aria-label="Search surahs"
+              autoComplete="off"
+              enterKeyHint="go"
+              style={{ width: '100%', boxSizing: 'border-box', paddingRight: '2.4rem' }}
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Clear search"
+                style={{
+                  position: 'absolute',
+                  right: '0.5rem',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--parchment-muted)',
+                  fontSize: '1.3rem',
+                  lineHeight: 1,
+                  cursor: 'pointer',
+                  padding: '0.2rem 0.4rem',
+                }}
+              >
+                &times;
+              </button>
+            )}
+          </form>
           {loading && <p className="muted">Loading surahs…</p>}
           {error && <p className="error-text">Couldn't load surahs: {error}</p>}
 
-          {surahs.map((surah) => (
+          {matches.map((surah) => (
             <Link key={surah.id} to={`/surah/${surah.id}`} className="card" style={{ display: 'block' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <div>
@@ -106,6 +151,9 @@ export default function Home() {
               </div>
             </Link>
           ))}
+          {!loading && !error && surahs.length > 0 && matches.length === 0 && (
+            <p className="muted">No surah matches "{query}". Try the English meaning or the surah number.</p>
+          )}
         </>
       )}
 
