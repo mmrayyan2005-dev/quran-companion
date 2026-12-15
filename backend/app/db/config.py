@@ -47,15 +47,6 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
 
-    # --- Written answers (Gemini) -------------------------------------------
-    # Free key from aistudio.google.com. Model names live here so a retired
-    # model can be swapped with a setting, not a code change.
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-4-hydrogen"
-    gemini_model_backup: str = "gemini-3.8-flash"
-    ask_daily_limit: int = 5  # fresh written answers per user per day
-    llm_timeout_seconds: int = 45
-
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]

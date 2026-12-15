@@ -370,6 +370,7 @@ class VerseIndex:
         self.doc_terms: list[dict[str, int]] = []
         self.postings: dict[str, list[tuple[int, int]]] = {}
 
+        self.vocab: dict[str, int] = {}  # every word in the translation -> how often it appears (for spell-checking)
         self.doc_seq: list[list[str]] = []
         self._phrase_cache: dict[tuple[str, ...], list[int]] = {}
 
@@ -381,6 +382,9 @@ class VerseIndex:
             tokens = tokens[start:]  # drop the opening letters (Alif, Lam, Meem ...)
             if not tokens:
                 continue  # the verse was only letters: nothing to search in it
+            for tok in tokens:
+                w = tok.replace("'", "")
+                self.vocab[w] = self.vocab.get(w, 0) + 1
             seq = [stem(tok) for tok in tokens]
             tf: dict[str, int] = {}
             for s_ in seq:

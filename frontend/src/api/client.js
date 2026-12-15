@@ -109,8 +109,7 @@ export const api = {
   })(),
 
   searchVerses: (q) => request(`/api/v1/verses/search?q=${encodeURIComponent(q)}`),
-  askWritten: (question) =>
-    request('/api/v1/ask', { method: 'POST', body: { question }, auth: true, timeoutMs: 55000 }),
+  searchSources: (q) => request(`/api/v1/sources?q=${encodeURIComponent(q)}`, { timeoutMs: 25000 }),
   askVerses: (q) => request(`/api/v1/verses/ask?q=${encodeURIComponent(q)}`),
   getVerseTafsir: (verseId) => request(`/api/v1/verses/${verseId}/tafsir`),
 
