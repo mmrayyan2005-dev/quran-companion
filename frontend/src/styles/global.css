@@ -436,3 +436,24 @@ select {
     transition: none !important;
   }
 }
+
+/* Tap-a-word recitation */
+.word-tap {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 0 0.08em;
+  transition: background-color 0.15s, color 0.15s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.word-tap:hover {
+  background-color: rgba(212, 175, 55, 0.14);
+}
+.word-tap:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.word-tap.is-playing {
+  color: var(--gold);
+  background-color: rgba(212, 175, 55, 0.2);
+}

@@ -17,10 +17,16 @@ export function getUrduAudioUrl(surahId, ayahNumber) {
 
 const pillStyle = { width: 'auto', padding: '0.3em 0.8em', fontSize: '0.8rem', borderRadius: '999px', whiteSpace: 'nowrap' };
 
+// A play() call that was cut short by a newer one is normal, not a failure.
+function isAbort(err) {
+  return Boolean(err && err.name === 'AbortError');
+}
+
 // Button for a single ayah.
 export function UrduAyahButton({ surahId, ayahNumber }) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
+  const [paused, setPaused] = useState(false); // stopped part-way, so the next tap resumes
   const [error, setError] = useState(false);
 
   useEffect(() => () => {
@@ -32,10 +38,19 @@ export function UrduAyahButton({ surahId, ayahNumber }) {
 
   if (error) return <span className="muted" style={{ fontSize: '0.8rem' }}>Urdu audio unavailable</span>;
 
+  function markStopped() {
+    const a = audioRef.current;
+    setPlaying(false);
+    setPaused(Boolean(a && a.currentTime > 0 && !a.ended));
+  }
+
   function toggle() {
     if (!audioRef.current) {
       audioRef.current = new Audio(getUrduAudioUrl(surahId, ayahNumber));
-      audioRef.current.addEventListener('ended', () => setPlaying(false));
+      audioRef.current.addEventListener('ended', () => {
+        setPlaying(false);
+        setPaused(false);
+      });
       audioRef.current.addEventListener('error', () => {
         setError(true);
         setPlaying(false);
@@ -43,11 +58,14 @@ export function UrduAyahButton({ surahId, ayahNumber }) {
     }
     if (playing) {
       audioRef.current.pause();
-      setPlaying(false);
+      markStopped();
     } else {
-      claimAudio(audioRef.current, () => setPlaying(false));
-      audioRef.current.play().catch(() => setError(true));
+      claimAudio(audioRef.current, markStopped);
+      audioRef.current.play().catch((err) => {
+        if (!isAbort(err)) setError(true);
+      });
       setPlaying(true);
+      setPaused(false);
     }
   }
 
@@ -58,7 +76,7 @@ export function UrduAyahButton({ surahId, ayahNumber }) {
       onClick={toggle}
       title="Urdu translation read by Shamshad Ali Khan"
     >
-      {playing ? '⏸ Pause' : '▶ اردو'}
+      {playing ? '⏸ Pause' : paused ? '▶ Resume' : '▶ اردو'}
     </button>
   );
 }
@@ -69,6 +87,7 @@ export function UrduPlayAll({ verses, label, mode = 'urdu', showCredit = true })
   const audioRef = useRef(null);
   const indexRef = useRef(0);
   const listRef = useRef([]);
+  const errorsRef = useRef(0); // clips that failed in a row
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0); // 1-based clip being played; 0 = not started
   const [error, setError] = useState(false);
@@ -80,6 +99,7 @@ export function UrduPlayAll({ verses, label, mode = 'urdu', showCredit = true })
     if (mode !== 'arabic') list.push({ url: getUrduAudioUrl(v.surah_id, v.ayah_number), n: i + 1 });
   });
   listRef.current = list;
+  const clipsPerAyah = mode === 'both' ? 2 : 1;
 
   useEffect(() => () => {
     if (audioRef.current) {
@@ -94,7 +114,8 @@ export function UrduPlayAll({ verses, label, mode = 'urdu', showCredit = true })
     indexRef.current = i;
     setPosition(i + 1);
     audio.src = item.url;
-    audio.play().catch(() => {
+    audio.play().catch((err) => {
+      if (isAbort(err)) return; // a newer clip took over: not an error
       setError(true);
       setPlaying(false);
     });
@@ -103,6 +124,9 @@ export function UrduPlayAll({ verses, label, mode = 'urdu', showCredit = true })
   function ensureAudio() {
     if (!audioRef.current) {
       const audio = new Audio();
+      audio.addEventListener('playing', () => {
+        errorsRef.current = 0;
+      });
       audio.addEventListener('ended', () => {
         const next = indexRef.current + 1;
         if (next < listRef.current.length) {
@@ -114,8 +138,15 @@ export function UrduPlayAll({ verses, label, mode = 'urdu', showCredit = true })
         }
       });
       audio.addEventListener('error', () => {
-        setError(true);
-        setPlaying(false);
+        // one missing file should not end the whole surah: skip it, but give up after 3 failures in a row
+        errorsRef.current += 1;
+        const next = indexRef.current + 1;
+        if (errorsRef.current < 3 && next < listRef.current.length) {
+          playIndex(next);
+        } else {
+          setError(true);
+          setPlaying(false);
+        }
       });
       audioRef.current = audio;
     }
@@ -132,15 +163,28 @@ export function UrduPlayAll({ verses, label, mode = 'urdu', showCredit = true })
     claimAudio(audio, () => setPlaying(false));
     setPlaying(true);
     if (position > 0) {
-      audio.play().catch(() => setError(true)); // resume where it paused
+      audio.play().catch((err) => {
+        if (!isAbort(err)) setError(true); // resume where it paused
+      });
     } else {
       playIndex(0);
     }
   }
 
+  // jump to the start of the previous / next ayah
+  function jumpAyah(delta) {
+    const audio = ensureAudio();
+    const currentAyah = Math.floor(indexRef.current / clipsPerAyah);
+    const target = Math.min(sorted.length - 1, Math.max(0, currentAyah + delta));
+    claimAudio(audio, () => setPlaying(false));
+    setPlaying(true);
+    playIndex(target * clipsPerAyah);
+  }
+
   function stop() {
     if (audioRef.current) audioRef.current.pause();
     indexRef.current = 0;
+    errorsRef.current = 0;
     setPosition(0);
     setPlaying(false);
   }
@@ -149,6 +193,7 @@ export function UrduPlayAll({ verses, label, mode = 'urdu', showCredit = true })
   if (error) return <p className="muted" style={{ fontSize: '0.85rem' }}>Audio unavailable right now.</p>;
 
   const current = position > 0 ? listRef.current[position - 1] : null;
+  const currentAyahNumber = current ? current.n : 0;
 
   return (
     <div style={{ margin: '0.5rem 0 1rem' }}>
@@ -158,9 +203,21 @@ export function UrduPlayAll({ verses, label, mode = 'urdu', showCredit = true })
         </button>
         {position > 0 && (
           <>
+            <button className="btn-secondary" style={pillStyle} onClick={() => jumpAyah(-1)} aria-label="Previous ayah">
+              ⏮ Prev
+            </button>
+            <button
+              className="btn-secondary"
+              style={pillStyle}
+              onClick={() => jumpAyah(1)}
+              disabled={currentAyahNumber >= sorted.length}
+              aria-label="Next ayah"
+            >
+              Next ⏭
+            </button>
             <button className="btn-secondary" style={pillStyle} onClick={stop}>■ Stop</button>
             <span className="muted" style={{ fontSize: '0.85rem' }}>
-              Ayah {current ? current.n : 0} of {sorted.length}
+              Ayah {currentAyahNumber} of {sorted.length}
             </span>
           </>
         )}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { UrduPlayAll } from './UrduAudio';
 import SpeedControl from './SpeedControl';
+import { setWordTap, useWordTap } from '../wordAudio';
 
 const MODES = [
   { value: 'both', label: 'Arabic → Urdu' },
@@ -13,6 +14,7 @@ const pill = { width: 'auto', padding: '0.3em 0.8em', fontSize: '0.8rem', border
 // key={mode} restarts the player cleanly if the choice changes.
 export default function ListenBar({ verses, scope = 'surah' }) {
   const [mode, setMode] = useState('both');
+  const wordTap = useWordTap();
 
   return (
     <div className="card" style={{ cursor: 'default', margin: '0.75rem 0' }}>
@@ -30,6 +32,15 @@ export default function ListenBar({ verses, scope = 'surah' }) {
         ))}
       </div>
       <SpeedControl />
+      <button
+        className={wordTap ? 'btn' : 'btn-secondary'}
+        style={{ ...pill, margin: '0.4rem 0' }}
+        onClick={() => setWordTap(!wordTap)}
+        aria-pressed={wordTap}
+        title="Tap any Arabic word to hear how it is pronounced"
+      >
+        {wordTap ? '✓ Tap a word to hear it' : 'Tap a word to hear it'}
+      </button>
       <UrduPlayAll key={mode} verses={verses} mode={mode} showCredit={false} label={`Play ${scope}`} />
       {mode !== 'arabic' && (
         <p className="muted" style={{ fontSize: '0.75rem', margin: 0 }}>

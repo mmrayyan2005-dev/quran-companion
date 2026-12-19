@@ -18,12 +18,23 @@ export function getRecitationUrl(surahId, ayahNumber) {
 export default function AudioButton({ surahId, ayahNumber }) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
+  const [paused, setPaused] = useState(false); // stopped part-way, so the next tap resumes
   const [error, setError] = useState(false);
+
+  // called when this audio stops for any reason except finishing (another audio started, or Pause)
+  function markStopped() {
+    const a = audioRef.current;
+    setPlaying(false);
+    setPaused(Boolean(a && a.currentTime > 0 && !a.ended));
+  }
 
   function toggle() {
     if (!audioRef.current) {
       audioRef.current = new Audio(getRecitationUrl(surahId, ayahNumber));
-      audioRef.current.addEventListener('ended', () => setPlaying(false));
+      audioRef.current.addEventListener('ended', () => {
+        setPlaying(false);
+        setPaused(false);
+      });
       audioRef.current.addEventListener('error', () => {
         setError(true);
         setPlaying(false);
@@ -31,11 +42,16 @@ export default function AudioButton({ surahId, ayahNumber }) {
     }
     if (playing) {
       audioRef.current.pause();
-      setPlaying(false);
+      markStopped();
     } else {
-      claimAudio(audioRef.current, () => setPlaying(false));
-      audioRef.current.play();
+      claimAudio(audioRef.current, markStopped);
+      audioRef.current.play().catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        setError(true);
+        setPlaying(false);
+      });
       setPlaying(true);
+      setPaused(false);
     }
   }
 
@@ -50,7 +66,7 @@ export default function AudioButton({ surahId, ayahNumber }) {
       onClick={toggle}
       title="Recitation by Mishary Rashid Alafasy"
     >
-      {playing ? '⏸ Pause' : '▶ Listen'}
+      {playing ? '⏸ Pause' : paused ? '▶ Resume' : '▶ Listen'}
     </button>
   );
 }

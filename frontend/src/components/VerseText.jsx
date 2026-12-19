@@ -1,4 +1,5 @@
 import { useReading } from '../context/ReadingContext';
+import ArabicText from './ArabicText';
 // Some Quran sources attach the Bismillah to the front of ayah 1 of every surah
 // except Surah 1 (where it IS ayah 1) and Surah 9 (which has none).
 // Strip it for display, and only when the verse really starts with it.
@@ -31,7 +32,7 @@ export default function VerseText({ verse }) {
 
   return (
     <>
-      {showArabic && <p className="arabic-text">{cleanArabic(verse)}</p>}
+      {showArabic && <ArabicText verse={verse} text={cleanArabic(verse)} />}
       {showUrdu && <p className="urdu-text">{verse.text_translation_ur}</p>}
       {showEnglish && <p>{verse.text_translation_en}</p>}
     </>
